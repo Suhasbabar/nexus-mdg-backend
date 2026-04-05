@@ -1,0 +1,197 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id         String   @id @default(uuid())
+  name       String
+  email      String   @unique
+  password   String
+  role       Role     @default(REQUESTOR)
+  department String?
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+
+  requests  MaterialRequest[]
+  approvals Approval[]
+  comments  Comment[]
+  notifications Notification[] 
+}
+
+enum Role {
+  REQUESTOR
+  TBRC
+  PRODUCTION
+  WAREHOUSING
+  FINANCE
+  SALES
+  COMMERCIALS
+  QUALITY
+  MDM
+  ADMIN
+  CFO
+  MANAGER
+}
+
+model MaterialRequest {
+  id                  String    @id @default(uuid())
+  requestNumber       String    @unique
+  materialDescription String
+  materialType        String
+  plant               String?
+  priority            Priority  @default(MEDIUM)
+  status              Status    @default(SUBMITTED)
+  currentStep         Int       @default(1)
+  fieldValues         Json      @default("{}")
+  rejectionReason     String?
+  totalTATHours       Float?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+  completedAt         DateTime?
+
+  requestorId String
+  requestor   User   @relation(fields: [requestorId], references: [id])
+
+  approvals   Approval[]
+  comments    Comment[]
+  documents   Document[]
+  stepTimings StepTiming[]
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum Status {
+  DRAFT
+  SUBMITTED
+  IN_REVIEW
+  APPROVED
+  REJECTED
+  COMPLETED
+}
+
+model Approval {
+  id          String   @id @default(uuid())
+  stepId      String
+  role        String
+  action      String
+  comment     String?
+  fieldValues Json?
+  timestamp   DateTime @default(now())
+
+  requestId  String
+  request    MaterialRequest @relation(fields: [requestId], references: [id])
+  approverId String
+  approver   User            @relation(fields: [approverId], references: [id])
+}
+
+model Comment {
+  id        String   @id @default(uuid())
+  text      String
+  createdAt DateTime @default(now())
+
+  requestId String
+  request   MaterialRequest @relation(fields: [requestId], references: [id])
+  authorId  String
+  author    User            @relation(fields: [authorId], references: [id])
+}
+
+model Document {
+  id         String   @id @default(uuid())
+  name       String
+  fileUrl    String
+  fileType   String
+  fileSize   Int
+  category   String   @default("General")
+  uploadedAt DateTime @default(now())
+
+  requestId String
+  request   MaterialRequest @relation(fields: [requestId], references: [id])
+}
+
+model StepTiming {
+  id            String    @id @default(uuid())
+  stepId        String
+  stepLabel     String
+  role          String
+  enteredAt     DateTime  @default(now())
+  exitedAt      DateTime?
+  durationHours Float?
+  slaHours      Int
+  breach        Boolean   @default(false)
+
+  requestId String
+  request   MaterialRequest @relation(fields: [requestId], references: [id])
+}
+
+model VendorRequest {
+  id            String       @id @default(uuid())
+  requestNumber String       @unique
+  vendorName    String
+  panNumber     String
+  gstNumber     String?
+  email         String
+  mobile        String?
+  status        VendorStatus @default(PENDING)
+  portalToken   String?      @unique
+  fieldValues   Json         @default("{}")
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+  completedAt   DateTime?
+
+  vendorApprovals VendorApproval[]
+  documents       VendorDocument[]
+}
+
+enum VendorStatus {
+  PENDING
+  VENDOR_SUBMITTED
+  IN_REVIEW
+  APPROVED
+  REJECTED
+  COMPLETED
+}
+
+model VendorApproval {
+  id         String   @id @default(uuid())
+  department String
+  action     String
+  comment    String?
+  timestamp  DateTime @default(now())
+
+  vendorId String
+  vendor   VendorRequest @relation(fields: [vendorId], references: [id])
+}
+
+model VendorDocument {
+  id         String   @id @default(uuid())
+  name       String
+  fileUrl    String
+  category   String
+  uploadedAt DateTime @default(now())
+
+  vendorId String
+  vendor   VendorRequest @relation(fields: [vendorId], references: [id])
+}
+
+model Notification {
+  id        String   @id @default(uuid())
+  title     String
+  message   String
+  type      String   @default("INFO")
+  isRead    Boolean  @default(false)
+  link      String?
+  createdAt DateTime @default(now())
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id])
+}
